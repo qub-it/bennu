@@ -62,6 +62,14 @@ public final class GroupBasedFile extends GroupBasedFile_Base {
         setAccessControlExpression(null);
     }
 
+    public boolean initializeAccessControlExpression(String expression) {
+        if (getAccessControlExpression() != null || expression == null) {
+            return false;
+        }
+        super.setAccessControlExpression(expression);
+        return true;
+    }
+
     @Override
     public boolean isAccessible(User user) {
         return isAccessible(user, getAccessControlExpression(), getGroup());
