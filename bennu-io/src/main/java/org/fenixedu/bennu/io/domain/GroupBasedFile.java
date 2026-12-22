@@ -3,9 +3,15 @@ package org.fenixedu.bennu.io.domain;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Optional;
 
+import org.apache.commons.lang3.StringUtils;
 import org.fenixedu.bennu.core.domain.User;
+import org.fenixedu.bennu.core.domain.groups.PersistentGroup;
 import org.fenixedu.bennu.core.groups.Group;
+
+import com.qubit.terra.framework.services.ServiceProvider;
+import com.qubit.terra.framework.services.accessControl.AccessControlService;
 
 public final class GroupBasedFile extends GroupBasedFile_Base {
     public GroupBasedFile(String displayName, String filename, byte[] content, Group accessGroup) {
@@ -40,7 +46,7 @@ public final class GroupBasedFile extends GroupBasedFile_Base {
         init(displayName, filename, stream);
         setAccessGroup(accessGroup);
     }
-    
+
 
     public Group getAccessGroup() {
         return getGroup().toGroup();
@@ -51,13 +57,34 @@ public final class GroupBasedFile extends GroupBasedFile_Base {
     }
 
     @Override
+    protected void setGroup(PersistentGroup group) {
+        super.setGroup(group);
+        setAccessControlExpression(null);
+    }
+
+    public boolean initializeAccessControlExpression(String expression) {
+        if (getAccessControlExpression() != null || expression == null) {
+            return false;
+        }
+        super.setAccessControlExpression(expression);
+        return true;
+    }
+
+    @Override
     public boolean isAccessible(User user) {
-        return getGroup().isMember(user);
+        return isAccessible(user, getAccessControlExpression(), getGroup());
+    }
+
+    static boolean isAccessible(User user, String omnisExpression, PersistentGroup legacyAccessGroup) {
+        String username = Optional.ofNullable(user).map(User::getUsername).orElse(null);
+        String expression = StringUtils.defaultIfBlank(omnisExpression, legacyAccessGroup.toGroup().getExpression());
+        return ServiceProvider.getService(AccessControlService.class).hasAccess(username, expression);
     }
 
     @Override
     public void delete() {
         setGroup(null);
+        setAccessControlExpression(null);
         super.delete();
     }
 }
